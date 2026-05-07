@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QA Patrol Dashboard - Yokohama Sector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; }
+        .chart-container { position: relative; width: 100%; height: 220px; }
+        input[type="radio"]:checked + .btn-p { background-color: #22c55e; color: white; border-color: #16a34a; }
+        input[type="radio"]:checked + .btn-f { background-color: #ef4444; color: white; border-color: #dc2626; }
+        input[type="radio"]:checked + .btn-na { background-color: #64748b; color: white; border-color: #475569; }
+        @media print {
+            .no-print { display: none; }
+            body { background-color: white; padding: 0; }
+            .print-border { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="bg-blue-900 text-white p-5 rounded-t-2xl shadow-xl flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-xl md:text-2xl font-bold">QA PATROL: YOKOHAMA SECTOR</h1>
+                <p class="text-blue-200 text-xs">อ้างอิงมาตรฐาน SMT-WI-QA-007 Rev.04</p>
+            </div>
+            <div class="bg-blue-800 px-4 py-2 rounded-lg text-sm text-center">
+                <span id="displayDate" class="font-semibold text-blue-100"></span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+            
+            <!-- Left: Form -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Auditor Info -->
+                <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="text-blue-800 font-bold mb-4 flex items-center gap-2">
+                        <span class="w-2 h-6 bg-blue-600 rounded-full"></span> ข้อมูลเบื้องต้น
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">ชื่อพนักงานที่ถูกสุ่มตรวจ</label>
+                            <input type="text" id="opName" class="w-full mt-1 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">หมายเลข Lot / Sector No.</label>
+                            <input type="text" id="lotNo" class="w-full mt-1 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">ชื่อหัวหน้างาน (Auditor)</label>
+                            <input type="text" id="auditor" class="w-full mt-1 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 uppercase">ผลลัพธ์รอบการตรวจ</label>
+                            <select class="w-full mt-1 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                <option>รอบที่ 1 (ประจำเดือน)</option>
+                                <option>รอบที่ 2 (สุ่มซ้ำ)</option>
+                                <option>รอบพิเศษ (Follow-up)</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Checklist -->
+                <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-5">
+                        <h2 class="text-blue-800 font-bold flex items-center gap-2">
+                            <span class="w-2 h-6 bg-blue-600 rounded-full"></span> รายการตรวจสอบ 18 หัวข้อ
+                        </h2>
+                    </div>
+
+                    <div id="checklistItems" class="space-y-3">
+                        <!-- Items injected by JS -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right: Dashboard -->
+            <div class="lg:col-span-4">
+                <div class="sticky top-6 space-y-6">
+                    
+                    <!-- Result Summary -->
+                    <section class="bg-white p-6 rounded-xl shadow-lg border-2 border-blue-100 text-center">
+                        <h2 class="text-slate-600 font-bold text-sm mb-4">สรุปผลประสิทธิภาพ (COMPLIANCE)</h2>
+                        
+                        <div class="chart-container flex justify-center items-center">
+                            <canvas id="mainChart"></canvas>
+                        </div>
+
+                        <div class="mt-4">
+                            <div id="percentVal" class="text-5xl font-black text-blue-600">0%</div>
+                            <div id="statusText" class="mt-2 text-sm font-bold py-1 px-4 rounded-full inline-block bg-slate-100 text-slate-500">
+                                รอการตรวจสอบ
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 mt-6">
+                            <div class="bg-green-50 p-2 rounded-lg">
+                                <div id="passCount" class="text-xl font-bold text-green-600">0</div>
+                                <div class="text-[10px] font-bold text-green-700">PASS</div>
+                            </div>
+                            <div class="bg-red-50 p-2 rounded-lg">
+                                <div id="failCount" class="text-xl font-bold text-red-600">0</div>
+                                <div class="text-[10px] font-bold text-red-700">FAIL</div>
+                            </div>
+                            <div class="bg-slate-50 p-2 rounded-lg">
+                                <div id="naCount" class="text-xl font-bold text-slate-600">0</div>
+                                <div class="text-[10px] font-bold text-slate-700">N/A</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Category Chart -->
+                    <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <h2 class="text-slate-500 font-bold text-xs mb-3 text-center uppercase">วิเคราะห์รายหมวดหมู่</h2>
+                        <div style="height: 180px;">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </section>
+
+                    <!-- Actions -->
+                    <div class="flex flex-col gap-2 no-print">
+                        <button onclick="window.print()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 shadow-md transition-all active:scale-95 flex justify-center items-center gap-2">
+                            <span>พิมพ์รายงาน / บันทึก PDF</span>
+                        </button>
+                        <button onclick="resetForm()" class="w-full bg-white text-slate-500 font-bold py-3 rounded-xl border border-slate-300 hover:bg-slate-50 transition-all">
+                            ล้างข้อมูลใหม่
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-10 mb-10 text-center text-slate-400 text-xs">
+            © 2024 Shinko Mold Industrial (Thailand) Co., Ltd. | QA Department
+        </footer>
+    </div>
+
+    <script>
+        const checkListData = [
+            { id: 1, group: 'Meas', title: 'L-Size Check', desc: 'วัดขอบนอกถึงขอบนอกด้วย Scale ตามสูตร (W-DIA/J-DIA) x L' },
+            { id: 2, group: 'Stamp', title: 'Sector No. Stamping', desc: 'ตรวจตำแหน่ง ขนาด ตัวหนังสือหันหัวกลับด้าน (ใช้ดินน้ำมันเช็ค)' },
+            { id: 3, group: 'Meas', title: 'T.W.I Position', desc: 'ตรวจความสูง ความลึก ความกว้าง และค่า R (R-Gauge/Scale)' },
+            { id: 4, group: 'Stamp', title: 'T.W.I Mark Stamping', desc: 'ตรวจความลึก ระยะซ้อน ระวังการตอกเอียง' },
+            { id: 5, group: 'Meas', title: 'S.W.I Specs', desc: 'ตรวจตำแหน่ง ความสูง ลึก กว้าง จำนวนแถวและค่า R' },
+            { id: 6, group: 'Stamp', title: 'S.W.I Mark Stamping', desc: 'ตรวจตำแหน่ง ขนาดความสูง ความลึก ซ้อนกันหรือไม่' },
+            { id: 7, group: 'Stamp', title: 'Outside Stamping', desc: 'ระยะรู V/H V/P และตัวหนังสือห้ามกลับด้าน' },
+            { id: 8, group: 'Surf', title: 'W-Dia Surface Finish', desc: 'เช็คความแตกต่างความหนาด้าน U/L และตำแหน่ง Mold No.' },
+            { id: 9, group: 'Meas', title: 'Lift Tap Check', desc: 'เช็คตำแหน่ง PCD เกลียว และการหักปลายขา' },
+            { id: 10, group: 'Surf', title: 'Side Surface / Chamfer', desc: 'ผิวข้างไม่มีรอยขีดข่วน ตรวจ C1 และ Step 60mm' },
+            { id: 11, group: 'Meas', title: 'Mating Surface Step', desc: 'ตรวจระยะความยาวตำแหน่งตอก/ไม่ตอก และ Step U/L' },
+            { id: 12, group: 'Meas', title: 'Double Screw Precision', desc: 'ขนาดน็อต ความลึก และระยะจากขอบ (Diff < 0.1mm)' },
+            { id: 13, group: 'Surf', title: 'Groove & Burrs', desc: 'ตรวจร่อง Groove ด้านหลัง ความกว้าง/ลึก และครีบคม' },
+            { id: 14, group: 'Trace', title: 'Traceability Check', desc: 'ลอกลายมาร์คทุกตัวด้วยกระดาษไขและเช็คกับ Drawing' },
+            { id: 15, group: 'Trace', title: 'Traceability Accuracy', desc: 'เทียบรูปถ่ายและต้องมีขีดเนที่ตัวอักษรด้านบน' },
+            { id: 16, group: 'Final', title: 'Jig Assembly / Gap', desc: 'วัด WDAI, ระนาบ Dial Gauge และ Gap 0.02' },
+            { id: 17, group: 'Final', title: 'Final Appearance', desc: 'ไม่เสียรูป แตกหัก ขอบ W-DIA ไม่เป็น C หรือ R' },
+            { id: 18, group: 'Final', title: 'Cleanliness / Marker', desc: 'ห้ามมีสี Marker หรือสิ่งสกปรกติดที่ชิ้นงาน' }
+        ];
+
+        let mainChart, barChart;
+
+        function init() {
+            document.getElementById('displayDate').innerText = 'วันที่ตรวจ: ' + new Date().toLocaleDateString('th-TH', { day: '2-digit', month: 'long', year: 'numeric' });
+            renderChecklist();
+            initCharts();
+        }
+
+        function renderChecklist() {
+            const container = document.getElementById('checklistItems');
+            container.innerHTML = checkListData.map(item => `
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-blue-300 transition-colors">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">${item.id}</span>
+                            <h3 class="text-sm font-bold text-slate-700">${item.title}</h3>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">${item.desc}</p>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="check-${item.id}" value="P" class="hidden" onchange="calculate()">
+                            <div class="btn-p w-12 h-10 flex items-center justify-center border-2 border-slate-200 rounded-lg text-xs font-bold transition-all">PASS</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="check-${item.id}" value="F" class="hidden" onchange="calculate()">
+                            <div class="btn-f w-12 h-10 flex items-center justify-center border-2 border-slate-200 rounded-lg text-xs font-bold transition-all">FAIL</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="check-${item.id}" value="NA" class="hidden" onchange="calculate()">
+                            <div class="btn-na w-12 h-10 flex items-center justify-center border-2 border-slate-200 rounded-lg text-xs font-bold transition-all">N/A</div>
+                        </label>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function initCharts() {
+            mainChart = new Chart(document.getElementById('mainChart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pass', 'Fail', 'Remaining'],
+                    datasets: [{ data: [0, 0, 18], backgroundColor: ['#22c55e', '#ef4444', '#f1f5f9'], borderWidth: 0 }]
+                },
+                options: { cutout: '85%', plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false }
+            });
+
+            barChart = new Chart(document.getElementById('barChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Meas', 'Stamp', 'Surf', 'Trace', 'Final'],
+                    datasets: [{ label: 'Pass Rate %', data: [0, 0, 0, 0, 0], backgroundColor: '#3b82f6', borderRadius: 4 }]
+                },
+                options: { 
+                    scales: { y: { beginAtZero: true, max: 100, ticks: { font: { size: 9 } } }, x: { ticks: { font: { size: 9 } } } },
+                    plugins: { legend: { display: false } },
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        function calculate() {
+            let pass = 0, fail = 0, na = 0;
+            const groupStats = { 'Meas': {p:0, t:0}, 'Stamp': {p:0, t:0}, 'Surf': {p:0, t:0}, 'Trace': {p:0, t:0}, 'Final': {p:0, t:0} };
+
+            checkListData.forEach(item => {
+                const selected = document.querySelector(`input[name="check-${item.id}"]:checked`);
+                if (selected) {
+                    const val = selected.value;
+                    if (val === 'P') { pass++; groupStats[item.group].p++; groupStats[item.group].t++; }
+                    else if (val === 'F') { fail++; groupStats[item.group].t++; }
+                    else if (val === 'NA') { na++; }
+                }
+            });
+
+            const totalActive = 18 - na;
+            const score = totalActive > 0 ? Math.round((pass / totalActive) * 100) : 0;
+
+            // UI Updates
+            document.getElementById('percentVal').innerText = score + '%';
+            document.getElementById('passCount').innerText = pass;
+            document.getElementById('failCount').innerText = fail;
+            document.getElementById('naCount').innerText = na;
+
+            const status = document.getElementById('statusText');
+            if (totalActive === 0) {
+                status.innerText = 'รอการตรวจสอบ'; status.className = 'mt-2 text-sm font-bold py-1 px-4 rounded-full inline-block bg-slate-100 text-slate-500';
+            } else if (score >= 90) {
+                status.innerText = 'คุณภาพดีเยี่ยม'; status.className = 'mt-2 text-sm font-bold py-1 px-4 rounded-full inline-block bg-green-100 text-green-700';
+            } else if (score >= 80) {
+                status.innerText = 'เฝ้าระวัง'; status.className = 'mt-2 text-sm font-bold py-1 px-4 rounded-full inline-block bg-yellow-100 text-yellow-700';
+            } else {
+                status.innerText = 'ต้องปรับปรุง'; status.className = 'mt-2 text-sm font-bold py-1 px-4 rounded-full inline-block bg-red-100 text-red-700';
+            }
+
+            // Charts Updates
+            mainChart.data.datasets[0].data = [pass, fail, Math.max(0, 18 - pass - fail)];
+            mainChart.update();
+
+            barChart.data.datasets[0].data = Object.keys(groupStats).map(k => {
+                return groupStats[k].t > 0 ? Math.round((groupStats[k].p / groupStats[k].t) * 100) : 0;
+            });
+            barChart.update();
+        }
+
+        function resetForm() {
+            if (confirm('ล้างข้อมูลทั้งหมดเพื่อเริ่มการตรวจรอบใหม่?')) {
+                document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+                document.querySelectorAll('input[type="text"]').forEach(i => i.value = '');
+                calculate();
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
